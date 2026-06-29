@@ -1,0 +1,128 @@
+
+Action: file_editor create /app/tests/test_frontend.py --file-text "import pytest
+from playwright.sync_api import sync_playwright
+
+def test_password_strength_checker():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        
+        # Standard desktop size
+        page.set_viewport_size({\"width\": 1920, \"height\": 1080})
+        
+        print(\"Navigating to password strength checker app...\")
+        page.goto(\"https://strength-analyzer-12.preview.emergentagent.com\", wait_until=\"networkidle\")
+        
+        # 1. Verify initial layout loaded
+        title_element = page.query_selector(\"h1\")
+        assert title_element is not None, \"Title element not found\"
+        title_text = title_element.text_content()
+        assert \"SHIELD_PASS\" in title_text, \"Title does not contain SHIELD_PASS\"
+        
+        # 2. Check default state of input
+        pw_input = page.query_selector('[data-testid=\"password-input\"]')
+        assert pw_input is not None, \"Password input not found\"
+        initial_val = pw_input.input_value()
+        assert initial_val == \"\", \"Password input should be empty initially\"
+        
+        # 3. Type a weak password: \"abc\"
+        print(\"Typing weak password: 'abc'\")
+        pw_input.fill(\"abc\")
+        page.wait_for_timeout(500)
+        
+        # Verify strength level is WEAK
+        strength_label_el = page.query_selector('[data-testid=\"strength-level-label\"]')
+        assert strength_label_el is not None, \"Strength level label not found\"
+        strength_level = strength_label_el.text_content()
+        assert \"WEAK\" in strength_level.upper(), f\"Expected WEAK strength level, got {strength_level}\"
+        
+        # Verify checklist styles
+        # checklist-lowercase should be active, others inactive
+        chk_8 = page.query_selector('[data-testid=\"checklist-8-chars\"]')
+        chk_upper = page.query_selector('[data-testid=\"checklist-uppercase\"]')
+        chk_lower = page.query_selector('[data-testid=\"checklist-lowercase\"]')
+        chk_num = page.query_selector('[data-testid=\"checklist-number\"]')
+        chk_special = page.query_selector('[data-testid=\"checklist-special\"]')
+        
+        def is_active(el):
+            cls = el.get_attribute(\"class\")
+            return \"text-teal-400\" in cls
+            
+        assert not is_active(chk_8), \"8 chars should be inactive for 'abc'\"
+        assert not is_active(chk_upper), \"uppercase should be inactive for 'abc'\"
+        assert is_active(chk_lower), \"lowercase should be active for 'abc'\"
+        assert not is_active(chk_num), \"number should be inactive for 'abc'\"
+        assert not is_active(chk_special), \"special should be inactive for 'abc'\"
+        
+        # Verify Entropy and Crack time
+        entropy_bits_el = page.query_selector('[data-testid=\"entropy-bits\"]')
+        crack_time_el = page.query_selector('[data-testid=\"crack-time\"]')
+        entropy_val = entropy_bits_el.text_content()
+        crack_time_val = crack_time_el.text_content()
+        print(f\"Entropy: {entropy_val}, Crack Time: {crack_time_val}\")
+        
+        # 4. Type a very strong password: \"Aa1!Bb2@Cc3#Dd4$\" (16 chars, mix)
+        print(\"Typing strong password...\")
+        pw_input.fill(\"Aa1!Bb2@Cc3#Dd4$\")
+        page.wait_for_timeout(500)
+        
+        # Verify strength level updates instantly
+        strength_level = strength_label_el.text_content()
+        assert \"EXCELLENT\" in strength_level.upper() or \"STRONG\" in strength_level.upper()
+        
+        # Verify checklist updates instantly
+        assert is_active(chk_8)
+        assert is_active(chk_upper)
+        assert is_active(chk_lower)
+        assert is_active(chk_num)
+        assert is_active(chk_special)
+        
+        # 5. Verify Strong Password Generator controls
+        upper_checkbox = page.query_selector('[data-testid=\"generator-uppercase\"]')
+        lower_checkbox = page.query_selector('[data-testid=\"generator-lowercase\"]')
+        nums_checkbox = page.query_selector('[data-testid=\"generator-numbers\"]')
+        syms_checkbox = page.query_selector('[data-testid=\"generator-symbols\"]')
+        
+        # Uncheck numbers and symbols
+        if nums_checkbox.is_checked():
+            nums_checkbox.click(force=True)
+        if syms_checkbox.is_checked():
+            syms_checkbox.click(force=True)
+            
+        # Click Regenerate Credentials button
+        regen_btn = page.query_selector('[data-testid=\"generate-password-btn\"]')
+        regen_btn.click(force=True)
+        page.wait_for_timeout(300)
+        
+        # Find generated output text element
+        gen_output_el = page.query_selector('.break-all')
+        generated_text = gen_output_el.text_content().strip()
+        
+        # It should NOT contain any numbers or symbols since they are unchecked
+        assert not any(c.isdigit() for c in generated_text)
+        
+        # 6. Verify Apply Audit button
+        apply_btn = page.query_selector('[data-testid=\"apply-generated-btn\"]')
+        assert apply_btn is not None
+        apply_btn.click(force=True)
+        page.wait_for_timeout(500)
+        
+        # Verify password input value is now equal to the generated password
+        current_pw_val = pw_input.input_value()
+        assert current_pw_val == generated_text
+        
+        # 7. Verify Copy Buttons
+        copy_gen_btn = page.query_selector('[data-testid=\"copy-generated-btn\"]')
+        assert copy_gen_btn is not None
+        copy_gen_btn.click(force=True)
+        page.wait_for_timeout(300)
+        copy_btn_text = copy_gen_btn.text_content()
+        assert \"COPIED\" in copy_btn_text.upper()
+        
+        browser.close()
+        print(\"Frontend automated verification passed successfully!\")
+
+if __name__ == \"__main__\":
+    test_password_strength_checker()
+"
+Observation: Create successful: /app/tests/test_frontend.py
