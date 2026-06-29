@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeURL — Know if a website is safe before you visit</title>
+  <meta name="description" content="Analyze any URL for security indicators and receive an easy-to-understand safety report." />
+
+  <!-- Inter typeface -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="stage">
+    <!-- Brand mark -->
+    <a class="brand" href="#" aria-label="SafeURL home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+          <path d="M12 3l7 3v5c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6l7-3z"
+                stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M9 12l2.2 2.2L15.5 10" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand__name">SafeURL</span>
+    </a>
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1 class="hero__title">Know if a website is safe<br />before you visit.</h1>
+      <p class="hero__subtitle">
+        Analyze any URL for security indicators and receive an
+        easy-to-understand safety report.
+      </p>
+    </section>
+
+    <!-- URL input -->
+    <section class="search" aria-label="Analyze a URL">
+      <div class="field" id="field">
+        <input
+          id="url"
+          class="field__input"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="https://example.com"
+          aria-label="Website URL"
+        />
+        <kbd class="field__hint" aria-hidden="true">↵</kbd>
+        <button id="analyze" class="field__button" type="button">
+          <span class="field__button-label">Analyze</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Tappable examples -->
+      <div class="examples" id="examples">
+        <span class="examples__label">Try</span>
+        <button class="chip" type="button" data-url="https://github.com">github.com</button>
+        <button class="chip" type="button" data-url="https://secure-login-verify.com">a phishing-style link</button>
+        <button class="chip" type="button" data-url="https://medium.com">medium.com</button>
+      </div>
+
+      <p class="error" id="error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <!-- Results (hidden until analysis) -->
+    <section class="result" id="result" aria-live="polite" hidden>
+      <div class="card">
+        <header class="card__head">
+          <p class="card__label">Analyzed</p>
+          <p class="card__url" id="resultUrl"></p>
+        </header>
+
+        <!-- Trust score ring -->
+        <div class="score">
+          <svg class="score__ring" viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
+            <circle class="score__track" cx="60" cy="60" r="54" />
+            <circle class="score__value" id="scoreArc" cx="60" cy="60" r="54" />
+          </svg>
+          <div class="score__readout">
+            <span class="score__number" id="scoreNumber">0</span>
+            <span class="score__total">/ 100</span>
+            <span class="score__caption">Trust Score</span>
+          </div>
+        </div>
+
+        <!-- At-a-glance summary -->
+        <div class="summary" id="summary"></div>
+
+        <!-- Security indicators (expandable) -->
+        <ul class="checks" id="checks"></ul>
+
+        <!-- Recommendation -->
+        <p class="verdict" id="verdict"></p>
+
+        <!-- Reset -->
+        <div class="card__foot">
+          <button class="again" id="again" type="button">
+            <svg viewBox="0 0 24 24" fill="none" width="15" height="15" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Analyze another
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>SafeURL</span>
+      <span class="footer__dot" aria-hidden="true">·</span>
+      <span>Security signals, made readable.</span>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

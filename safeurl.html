@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeURL — Know if a website is safe before you visit</title>
+  <meta name="description" content="Analyze any URL for security indicators and receive an easy-to-understand safety report." />
+
+  <!-- Inter typeface -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+/* ============================================================
+   SafeURL — stylesheet
+   A minimal, premium safety-report interface.
+   Inspired by Apple, Linear, Vercel, Raycast.
+   ============================================================ */
+
+/* ---- Design tokens ---------------------------------------- */
+:root {
+  --bg: #09090b;
+  --card: #111113;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  --text: #ffffff;
+  --text-dim: #a1a1aa;
+
+  --safe: #4ade80;
+  --warn: #fbbf24;
+  --danger: #ef4444;
+
+  /* The single accent in play at any moment (set by JS per result) */
+  --accent: var(--safe);
+
+  --radius: 18px;
+  --radius-sm: 12px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --t: 200ms;
+
+  --maxw: 600px;
+}
+
+/* ---- Reset ------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Ambient aurora gradient — fixed so it stays put while scrolling.
+   Layered dark greens/teals give depth without turning the page loud. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1150px 640px at 50% -14%, rgba(74, 222, 128, 0.14), transparent 60%),
+    radial-gradient(880px 560px at 88% 14%, rgba(45, 212, 191, 0.09), transparent 56%),
+    radial-gradient(820px 680px at 4% 96%, rgba(74, 222, 128, 0.08), transparent 58%),
+    radial-gradient(600px 600px at 80% 100%, rgba(16, 185, 129, 0.06), transparent 55%);
+}
+
+/* Film grain — subtle static texture layered over everything. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Shared focus-visible treatment */
+:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 2px;
+}
+
+/* ---- Stage / vertical centering --------------------------- */
+.stage {
+  min-height: 100svh;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 28px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+
+/* ---- Brand ------------------------------------------------- */
+.brand {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--text);
+  opacity: 0.92;
+  transition: opacity var(--t) var(--ease);
+}
+.brand:hover { opacity: 1; }
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--safe);
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.18);
+}
+
+.brand__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ---- Hero -------------------------------------------------- */
+.hero { text-align: center; max-width: 540px; }
+
+.hero__title {
+  font-size: clamp(2.05rem, 6vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #fff 0%, #c7c7cf 130%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero__subtitle {
+  margin-top: 16px;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--text-dim);
+  font-weight: 450;
+}
+
+/* ---- Search field ----------------------------------------- */
+.search { width: 100%; max-width: 520px; }
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 7px 7px 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 12px 40px -24px rgba(0, 0, 0, 0.9);
+  transition: border-color var(--t) var(--ease),
+    box-shadow var(--t) var(--ease);
+}
+
+/* Input focus glow */
+.field:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.1),
+    0 12px 40px -24px rgba(0, 0, 0, 0.9);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.field__input::placeholder { color: var(--text-dim); opacity: 0.65; }
+
+/* Keyboard affordance */
+.field__hint {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition: opacity var(--t) var(--ease);
+}
+.field.is-loading .field__hint { opacity: 0; }
+
+.field__button {
+  flex-shrink: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 104px;
+  height: 42px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--text);
+  color: #0a0a0a;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform var(--t) var(--ease),
+    opacity var(--t) var(--ease), background var(--t) var(--ease);
+}
+.field__button:hover { transform: translateY(-1px); }
+.field__button:active { transform: translateY(0); }
+.field__button:disabled {
+  cursor: default;
+  opacity: 0.85;
+  transform: none;
+  background: #d8d8de;
+}
+
+/* Loading spinner (hidden until .is-loading) */
+.spinner {
+  display: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(10, 10, 10, 0.25);
+  border-top-color: #0a0a0a;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+.field__button.is-loading .spinner { display: block; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Example chips ---------------------------------------- */
+.examples {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.examples__label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  opacity: 0.8;
+}
+.chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: color var(--t) var(--ease),
+    border-color var(--t) var(--ease), transform var(--t) var(--ease);
+}
+.chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+/* Error message */
+.error {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  margin-top: 0;
+  padding-left: 4px;
+  font-size: 0.875rem;
+  color: var(--danger);
+  text-align: center;
+  transition: opacity var(--t) var(--ease), height var(--t) var(--ease),
+    margin-top var(--t) var(--ease);
+}
+.error.is-visible { height: auto; opacity: 1; margin-top: 14px; }
+
+/* ---- Result card ------------------------------------------ */
+.result { width: 100%; max-width: 520px; }
+
+/* Reveal animation: slide up + fade in */
+.result.is-revealing .card {
+  animation: cardReveal 460ms var(--ease) both;
+}
+@keyframes cardReveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 26px 24px;
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+}
+
+.card__head { text-align: center; margin-bottom: 22px; }
+.card__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.card__url {
+  margin-top: 5px;
+  font-size: 0.95rem;
+  color: var(--text);
+  word-break: break-all;
+  letter-spacing: -0.01em;
+}
+
+/* ---- Trust score ring ------------------------------------- */
+.score {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  margin: 4px auto 22px;
+}
+.score__ring { transform: rotate(-90deg); }
+.score__track { fill: none; stroke: rgba(255, 255, 255, 0.07); stroke-width: 8; }
+.score__value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+  /* circumference of r=54  ->  2 * pi * 54 ≈ 339.29 */
+  stroke-dasharray: 339.29;
+  stroke-dashoffset: 339.29;
+  transition: stroke-dashoffset 1s var(--ease), stroke var(--t) var(--ease);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+.score__readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.score__number {
+  font-size: 2.55rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+  transition: color var(--t) var(--ease);
+  font-variant-numeric: tabular-nums;
+}
+.score__total { margin-top: 3px; font-size: 0.8rem; color: var(--text-dim); }
+.score__caption {
+  margin-top: 9px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ---- Summary (status pill + counts) ----------------------- */
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.summary__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.summary__pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.summary__counts { font-size: 0.82rem; color: var(--text-dim); }
+
+/* ---- Indicator list (expandable rows) --------------------- */
+.checks { list-style: none; }
+
+.check {
+  border-top: 1px solid var(--border);
+  /* staggered entrance */
+  opacity: 0;
+  transform: translateY(6px);
+  animation: rowIn 420ms var(--ease) forwards;
+}
+.check:first-child { border-top: none; }
+
+@keyframes rowIn { to { opacity: 1; transform: translateY(0); } }
+
+.check__row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 13px 8px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--t) var(--ease);
+}
+.check__row:hover { background: rgba(255, 255, 255, 0.025); }
+
+.check__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 7px;
+}
+.check__icon svg { width: 13px; height: 13px; }
+.check__icon--pass { color: var(--safe); background: rgba(74, 222, 128, 0.12); }
+.check__icon--warn { color: var(--warn); background: rgba(251, 191, 36, 0.12); }
+.check__icon--fail { color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+
+.check__body { flex: 1; min-width: 0; }
+.check__title { font-size: 0.94rem; font-weight: 500; letter-spacing: -0.01em; }
+.check__desc {
+  margin-top: 2px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.check__chev {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--text-dim);
+  opacity: 0.6;
+  transition: transform var(--t) var(--ease), opacity var(--t) var(--ease);
+}
+.check__row:hover .check__chev { opacity: 1; }
+.check.is-open .check__chev { transform: rotate(180deg); }
+
+/* Collapsible detail — animated via grid-rows trick (no JS measuring) */
+.check__detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t) var(--ease);
+}
+.check.is-open .check__detail { grid-template-rows: 1fr; }
+.check__detail > div { overflow: hidden; }
+.check__detail p {
+  padding: 0 8px 14px 43px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* ---- Verdict ---------------------------------------------- */
+.verdict {
+  margin-top: 20px;
+  padding: 15px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-align: center;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* ---- Reset button ----------------------------------------- */
+.card__foot { margin-top: 18px; display: flex; justify-content: center; }
+.again {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--t) var(--ease),
+    border-color var(--t) var(--ease), background var(--t) var(--ease);
+}
+.again:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* ---- Footer ----------------------------------------------- */
+.footer {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+.footer__dot { opacity: 0.6; }
+
+/* ---- Mobile ----------------------------------------------- */
+@media (max-width: 540px) {
+  .stage { gap: 26px; padding-top: 84px; }
+  .field {
+    flex-wrap: wrap;
+    padding: 8px;
+    gap: 8px;
+  }
+  .field__input { flex: 1 1 100%; padding: 8px 10px; font-size: 1rem; }
+  .field__hint { display: none; }
+  .field__button { flex: 1 1 100%; width: 100%; height: 46px; }
+  .footer { position: static; margin-top: 10px; }
+}
+
+/* Short viewports: don't trap content behind the absolute footer */
+@media (max-height: 800px) {
+  .footer { position: static; margin-top: 6px; }
+  .stage { justify-content: flex-start; padding-top: 76px; }
+}
+
+/* ---- Reduced motion --------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+</style>
+</head>
+<body>
+  <main class="stage">
+    <!-- Brand mark -->
+    <a class="brand" href="#" aria-label="SafeURL home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+          <path d="M12 3l7 3v5c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6l7-3z"
+                stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M9 12l2.2 2.2L15.5 10" stroke="currentColor" stroke-width="1.6"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand__name">SafeURL</span>
+    </a>
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1 class="hero__title">Know if a website is safe<br />before you visit.</h1>
+      <p class="hero__subtitle">
+        Analyze any URL for security indicators and receive an
+        easy-to-understand safety report.
+      </p>
+    </section>
+
+    <!-- URL input -->
+    <section class="search" aria-label="Analyze a URL">
+      <div class="field" id="field">
+        <input
+          id="url"
+          class="field__input"
+          type="text"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="https://example.com"
+          aria-label="Website URL"
+        />
+        <kbd class="field__hint" aria-hidden="true">↵</kbd>
+        <button id="analyze" class="field__button" type="button">
+          <span class="field__button-label">Analyze</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- Tappable examples -->
+      <div class="examples" id="examples">
+        <span class="examples__label">Try</span>
+        <button class="chip" type="button" data-url="https://github.com">github.com</button>
+        <button class="chip" type="button" data-url="https://secure-login-verify.com">a phishing-style link</button>
+        <button class="chip" type="button" data-url="https://medium.com">medium.com</button>
+      </div>
+
+      <p class="error" id="error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <!-- Results (hidden until analysis) -->
+    <section class="result" id="result" aria-live="polite" hidden>
+      <div class="card">
+        <header class="card__head">
+          <p class="card__label">Analyzed</p>
+          <p class="card__url" id="resultUrl"></p>
+        </header>
+
+        <!-- Trust score ring -->
+        <div class="score">
+          <svg class="score__ring" viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
+            <circle class="score__track" cx="60" cy="60" r="54" />
+            <circle class="score__value" id="scoreArc" cx="60" cy="60" r="54" />
+          </svg>
+          <div class="score__readout">
+            <span class="score__number" id="scoreNumber">0</span>
+            <span class="score__total">/ 100</span>
+            <span class="score__caption">Trust Score</span>
+          </div>
+        </div>
+
+        <!-- At-a-glance summary -->
+        <div class="summary" id="summary"></div>
+
+        <!-- Security indicators (expandable) -->
+        <ul class="checks" id="checks"></ul>
+
+        <!-- Recommendation -->
+        <p class="verdict" id="verdict"></p>
+
+        <!-- Reset -->
+        <div class="card__foot">
+          <button class="again" id="again" type="button">
+            <svg viewBox="0 0 24 24" fill="none" width="15" height="15" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Analyze another
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>SafeURL</span>
+      <span class="footer__dot" aria-hidden="true">·</span>
+      <span>Security signals, made readable.</span>
+    </footer>
+  </main>
+
+  <script>
+/* ============================================================
+   SafeURL — script.js
+   Vanilla JS. No frameworks.
+
+   How analysis works
+   ------------------
+   Each security check lives in its own function (checkHTTPS,
+   checkSSL, checkDomainAge, checkBlacklist, checkPhishing). Each
+   returns a normalized object so the UI never has to care where
+   the data came from:
+
+     { status, title, description, detail, weight }
+       status      "pass" | "warn" | "fail"
+       title       short headline
+       description one-line summary (always visible)
+       detail      plain-language guidance (revealed on tap)
+       weight      contribution to the trust score
+
+   calculateTrustScore() folds those into a 0–100 number. Today the
+   checks return demo data; each one is marked with a TODO showing
+   exactly where a real API call would slot in. Swap the body of a
+   check for a fetch() and the rest of the app keeps working.
+   ============================================================ */
+
+(() => {
+  "use strict";
+
+  /* ---- DOM ------------------------------------------------- */
+  const els = {
+    field: document.getElementById("field"),
+    input: document.getElementById("url"),
+    button: document.getElementById("analyze"),
+    buttonLabel: document.querySelector(".field__button-label"),
+    examples: document.getElementById("examples"),
+    error: document.getElementById("error"),
+    result: document.getElementById("result"),
+    resultUrl: document.getElementById("resultUrl"),
+    scoreArc: document.getElementById("scoreArc"),
+    scoreNumber: document.getElementById("scoreNumber"),
+    summary: document.getElementById("summary"),
+    checks: document.getElementById("checks"),
+    verdict: document.getElementById("verdict"),
+    again: document.getElementById("again"),
+  };
+
+  const RING_CIRCUMFERENCE = 339.29; // 2 * pi * r (r = 54)
+  const ANALYZE_DELAY = 1800; // simulated network time (ms)
+
+  /* Domains we treat as well-known / high trust in the demo. */
+  const TRUSTED = ["google.com", "github.com", "apple.com", "microsoft.com"];
+
+  /* Tokens that commonly appear in phishing / scam URLs. */
+  const RISKY_KEYWORDS = [
+    "login", "verify", "gift", "free", "crypto", "wallet", "bonus",
+    "secure-", "account-", "claim", "prize",
+  ];
+
+  /* ============================================================
+     URL handling
+     ============================================================ */
+
+  /** Trim and prepend https:// when the scheme is omitted. */
+  function normalizeUrl(raw) {
+    let value = (raw || "").trim();
+    if (!value) return "";
+    if (!/^https?:\/\//i.test(value)) value = "https://" + value;
+    return value;
+  }
+
+  /** Validate via the native parser; require a dotted host. */
+  function parseUrl(raw) {
+    try {
+      const url = new URL(raw);
+      if (!url.hostname.includes(".")) return null;
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
+  /* ============================================================
+     Deterministic pseudo-randomness
+     A small string hash seeds stable per-host demo values, so
+     re-analyzing the same URL returns the same report.
+     ============================================================ */
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967295; // 0..1
+  }
+
+  /* ============================================================
+     Security checks (demo implementations)
+     ============================================================ */
+
+  // --- HTTPS ------------------------------------------------
+  function checkHTTPS(url) {
+    // TODO (real API): inspect the resolved scheme / redirect chain.
+    return url.protocol === "https:"
+      ? { status: "pass", title: "HTTPS enabled", description: "Traffic is encrypted in transit.",
+          detail: "Data you send to this site — passwords, payment details — is encrypted, so others on the same network can't read it.", weight: 20 }
+      : { status: "fail", title: "No HTTPS", description: "Connection is not encrypted.",
+          detail: "Anything you type could be intercepted. Avoid entering personal or payment information here.", weight: 20 };
+  }
+
+  // --- SSL certificate --------------------------------------
+  function checkSSL(url, seed) {
+    // TODO (real API): query a certificate inspector (e.g. SSL Labs).
+    if (url.protocol !== "https:") {
+      return { status: "fail", title: "No SSL certificate", description: "No valid certificate could be verified.",
+        detail: "Without a verifiable certificate, there's no way to confirm who actually operates this site.", weight: 18 };
+    }
+    if (isTrusted(url)) {
+      return { status: "pass", title: "Valid SSL certificate", description: "Issued by a trusted authority.",
+        detail: "A recognized certificate authority vouches for this site's identity, which makes impersonation much harder.", weight: 18 };
+    }
+    if (seed > 0.86) {
+      return { status: "warn", title: "Certificate expiring soon", description: "Renews in under 14 days.",
+        detail: "Usually routine, but an expired certificate would break the secure connection. Worth a second look on sensitive sites.", weight: 18 };
+    }
+    return { status: "pass", title: "Valid SSL certificate", description: "Certificate chain verified.",
+      detail: "The certificate chains back to a trusted root, so the encrypted connection is properly established.", weight: 18 };
+  }
+
+  // --- Domain age -------------------------------------------
+  function checkDomainAge(url, seed) {
+    // TODO (real API): read WHOIS / RDAP creation date.
+    if (isTrusted(url)) {
+      return { status: "pass", title: "Established domain", description: "Registered for many years.",
+        detail: "Long-lived domains are far less likely to be throwaway sites set up for a quick scam.", weight: 16 };
+    }
+    if (seed < 0.3) {
+      return { status: "warn", title: "Recently registered domain", description: "Created within the last 90 days.",
+        detail: "Brand-new domains are common in phishing campaigns. Be extra cautious before logging in or paying.", weight: 16 };
+    }
+    const years = 2 + Math.floor(seed * 9);
+    return { status: "pass", title: "Established domain", description: `Registered around ${years} years ago.`,
+      detail: "A long registration history is a small but real signal that the site is legitimate and maintained.", weight: 16 };
+  }
+
+  // --- Reputation / blacklist -------------------------------
+  function checkBlacklist(url, seed) {
+    // TODO (real API): check reputation feeds (Safe Browsing, PhishTank, etc.).
+    if (isTrusted(url)) {
+      return { status: "pass", title: "Clean reputation", description: "Not listed by any service.",
+        detail: "No abuse or fraud reports were found for this site across the reputation sources checked.", weight: 24 };
+    }
+    if (hasRiskyKeyword(url) && seed > 0.55) {
+      return { status: "fail", title: "Blacklisted by reputation service", description: "Reported on abuse lists.",
+        detail: "One or more services have flagged this site for fraud or abuse. Don't enter any information here.", weight: 24 };
+    }
+    if (seed > 0.9) {
+      return { status: "warn", title: "Limited reputation data", description: "Too little history to assess.",
+        detail: "There isn't enough track record to judge reputation. Treat the site as unknown rather than trusted.", weight: 24 };
+    }
+    return { status: "pass", title: "Clean reputation", description: "No abuse reports found.",
+      detail: "Reputation sources currently show no complaints associated with this domain.", weight: 24 };
+  }
+
+  // --- Phishing / suspicious keywords -----------------------
+  function checkPhishing(url) {
+    // TODO (real API): run heuristic / ML phishing detection.
+    if (hasRiskyKeyword(url)) {
+      return { status: "fail", title: "Suspicious keywords detected", description: "URL contains phishing-style terms.",
+        detail: "Scam links often use words like these to look official. Double-check the exact spelling of the domain.", weight: 22 };
+    }
+    return { status: "pass", title: "No suspicious keywords", description: "URL pattern looks unremarkable.",
+      detail: "The address doesn't use the kind of wording typically seen in deceptive or look-alike links.", weight: 22 };
+  }
+
+  /* ---- Helpers used by checks ------------------------------ */
+  function isTrusted(url) {
+    return TRUSTED.some((d) => url.hostname === d || url.hostname.endsWith("." + d));
+  }
+  function hasRiskyKeyword(url) {
+    const haystack = (url.hostname + url.pathname + url.search).toLowerCase();
+    return RISKY_KEYWORDS.some((k) => haystack.includes(k));
+  }
+
+  /* ============================================================
+     Trust score
+     ============================================================ */
+  function calculateTrustScore(checks) {
+    // TODO (real API): prefer an authoritative backend score if returned.
+    const total = checks.reduce((s, c) => s + c.weight, 0);
+    const earned = checks.reduce((s, c) => {
+      const f = c.status === "pass" ? 1 : c.status === "warn" ? 0.5 : 0;
+      return s + c.weight * f;
+    }, 0);
+    return Math.round((earned / total) * 100);
+  }
+
+  /** Run every check. The single place to replace with one backend call. */
+  function analyzeUrl(url) {
+    const seed = hashString(url.hostname);
+    const checks = [
+      checkHTTPS(url),
+      checkSSL(url, seed),
+      checkPhishing(url),
+      checkDomainAge(url, seed),
+      checkBlacklist(url, seed),
+    ];
+    return { score: calculateTrustScore(checks), checks };
+  }
+
+  /* ============================================================
+     Score banding -> color, label, recommendation
+     ============================================================ */
+  function band(score) {
+    if (score >= 80) return { color: "var(--safe)", label: "Safe",
+      verdict: "This website appears safe to visit." };
+    if (score >= 50) return { color: "var(--warn)", label: "Caution",
+      verdict: "Proceed with caution. Some security signals require attention." };
+    return { color: "var(--danger)", label: "High risk",
+      verdict: "This website has multiple high-risk indicators. Avoid visiting unless you trust the source." };
+  }
+
+  /* ============================================================
+     Icons (inline SVG, colored via currentColor)
+     ============================================================ */
+  const ICONS = {
+    pass: '<svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fail: '<svg viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+
+  /* ============================================================
+     Rendering
+     ============================================================ */
+  function renderSummary(checks, tone) {
+    const n = (st) => checks.filter((c) => c.status === st).length;
+    const pass = n("pass"), warn = n("warn"), fail = n("fail");
+
+    const parts = [`${pass} passed`];
+    if (warn) parts.push(`${warn} need${warn === 1 ? "s" : ""} attention`);
+    if (fail) parts.push(`${fail} failed`);
+
+    els.summary.innerHTML = `
+      <span class="summary__pill"><span class="dot"></span>${tone.label}</span>
+      <span class="summary__counts">${parts.join(" · ")}</span>`;
+  }
+
+  function renderChecks(checks) {
+    els.checks.innerHTML = checks
+      .map((c, i) => {
+        const id = `check-detail-${i}`;
+        return `
+        <li class="check" style="animation-delay:${120 + i * 70}ms">
+          <button class="check__row" type="button" aria-expanded="false" aria-controls="${id}">
+            <span class="check__icon check__icon--${c.status}">${ICONS[c.status]}</span>
+            <span class="check__body">
+              <span class="check__title">${c.title}</span>
+              <span class="check__desc">${c.description}</span>
+            </span>
+            <span class="check__chev" aria-hidden="true">${ICONS.chev}</span>
+          </button>
+          <div class="check__detail" id="${id}"><div><p>${c.detail}</p></div></div>
+        </li>`;
+      })
+      .join("");
+  }
+
+  function renderResult(displayUrl, report) {
+    const { score, checks } = report;
+    const tone = band(score);
+
+    // Drive the single accent variable on the card subtree.
+    els.result.style.setProperty("--accent", tone.color);
+
+    els.resultUrl.textContent = displayUrl;
+    els.verdict.textContent = tone.verdict;
+    renderSummary(checks, tone);
+    renderChecks(checks);
+
+    // Reveal the card, then animate ring + count-up.
+    els.result.hidden = false;
+    els.result.classList.remove("is-revealing");
+    void els.result.offsetWidth; // restart animation
+    els.result.classList.add("is-revealing");
+
+    requestAnimationFrame(() => {
+      els.scoreArc.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - score / 100));
+      countUp(els.scoreNumber, score, 900);
+      els.result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
+  /** Animate a number from 0 to target. */
+  function countUp(node, target, duration) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.textContent = String(target);
+      return;
+    }
+    const start = performance.now();
+    (function frame(now) {
+      const p = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3); // easeOutCubic
+      node.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(frame);
+    })(start);
+  }
+
+  /* ============================================================
+     UI state
+     ============================================================ */
+  function showError(message) {
+    els.error.textContent = message;
+    els.error.classList.add("is-visible");
+  }
+  function clearError() { els.error.classList.remove("is-visible"); }
+
+  function setLoading(on) {
+    els.button.disabled = on;
+    els.input.disabled = on;
+    els.field.classList.toggle("is-loading", on);
+    els.button.classList.toggle("is-loading", on);
+    els.buttonLabel.textContent = on ? "Analyzing..." : "Analyze";
+  }
+
+  function resetForm() {
+    els.result.hidden = true;
+    els.result.classList.remove("is-revealing");
+    clearError();
+    els.input.value = "";
+    els.input.focus();
+  }
+
+  /* ============================================================
+     Orchestration
+     ============================================================ */
+  function handleAnalyze() {
+    if (els.button.disabled) return; // ignore while loading
+    clearError();
+
+    const normalized = normalizeUrl(els.input.value);
+    if (!normalized) {
+      showError("Enter a website URL to analyze.");
+      return;
+    }
+    els.input.value = normalized; // reflect the cleaned-up value
+
+    const url = parseUrl(normalized);
+    if (!url) {
+      showError("That doesn't look like a valid URL. Try https://example.com");
+      return;
+    }
+
+    setLoading(true);
+
+    // Simulated latency. Replace with the real request:
+    //   const report = await fetch("/api/analyze", { ... });
+    setTimeout(() => {
+      renderResult(url.href, analyzeUrl(url));
+      setLoading(false);
+    }, ANALYZE_DELAY);
+  }
+
+  /* ---- Events ---------------------------------------------- */
+  els.button.addEventListener("click", handleAnalyze);
+  els.again.addEventListener("click", resetForm);
+
+  els.input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); handleAnalyze(); }
+  });
+  els.input.addEventListener("input", clearError);
+
+  // Example chips fill the field and analyze immediately.
+  els.examples.addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    els.input.value = chip.dataset.url;
+    handleAnalyze();
+  });
+
+  // Expand / collapse an indicator row (event delegation).
+  els.checks.addEventListener("click", (e) => {
+    const row = e.target.closest(".check__row");
+    if (!row) return;
+    const open = row.closest(".check").classList.toggle("is-open");
+    row.setAttribute("aria-expanded", String(open));
+  });
+})();
+
+</script>
+</body>
+</html>
